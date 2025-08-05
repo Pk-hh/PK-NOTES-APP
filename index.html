@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Glass Notes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom font and base styles */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Animated gradient background */
+        @keyframes gradient-xy {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+        .animate-gradient-xy {
+            background-size: 200% 200%;
+            animation: gradient-xy 15s ease infinite;
+        }
+
+        /* Glassmorphism effect */
+        .glassmorphism {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        }
+        
+        /* Custom scrollbar for a better look */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        /* Modal animations */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes scaleUp {
+            from { transform: scale(0.95); }
+            to { transform: scale(1); }
+        }
+        .modal-enter {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+        .modal-content-enter {
+            animation: fadeIn 0.3s ease-out forwards, scaleUp 0.3s ease-out forwards;
+        }
+        
+        /* Color palette styles */
+        .color-swatch {
+            transition: transform 0.2s;
+        }
+        .color-swatch:hover {
+            transform: scale(1.1);
+        }
+        .color-swatch.selected {
+            outline: 2px solid white;
+            outline-offset: 2px;
+        }
+        
+        /* Nav button styles */
+        .nav-button.active {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+        
+        /* Label styles */
+        .label-tag {
+            background-color: rgba(255, 255, 255, 0.15);
+            padding: 2px 8px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            margin-right: 4px;
+            margin-bottom: 4px;
+            display: inline-block;
+        }
+        .label-pill {
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .label-pill.selected {
+            background-color: rgba(255, 255, 255, 0.3);
+        }
+
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-900 text-white overflow-y-auto">
+
+    <!-- Background Animation -->
+    <div class="fixed top-0 left-0 w-full h-full bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 opacity-30 animate-gradient-xy"></div>
+
+    <!-- Main Content Wrapper -->
+    <div id="app-wrapper" class="relative z-10">
+
+        <!-- Loading Screen -->
+        <div id="loading-screen" class="flex items-center justify-center h-screen">
+            <div class="text-2xl font-semibold">Loading Notes...</div>
+        </div>
+
+        <!-- Authentication Screen -->
+        <div id="auth-screen" class="hidden">
+            <div class="flex items-center justify-center min-h-screen p-4">
+                <div class="w-full max-w-md p-8 space-y-6 glassmorphism">
+                    <h2 id="auth-title" class="text-3xl font-bold text-center text-white">Welcome Back</h2>
+                    <form id="auth-form" class="space-y-6">
+                        <input type="email" id="auth-email" placeholder="Email address" required class="w-full px-4 py-3 text-white bg-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500 placeholder-gray-300">
+                        <input type="password" id="auth-password" placeholder="Password" required class="w-full px-4 py-3 text-white bg-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500 placeholder-gray-300">
+                        <p id="auth-error" class="text-sm text-pink-400"></p>
+                        <button type="submit" id="auth-button" class="w-full py-3 font-semibold text-white bg-gradient-to-r from-purple-600 to-pink-600 rounded-lg hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-800 focus:ring-pink-500">
+                            Log In
+                        </button>
+                    </form>
+                    <p class="text-sm text-center text-gray-300">
+                        <span id="auth-toggle-text">Don't have an account?</span>
+                        <button id="auth-toggle-button" class="ml-1 font-semibold text-pink-400 hover:underline">Sign Up</button>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notes App Screen -->
+        <div id="notes-app-screen" class="hidden p-4 sm:p-6 lg:p-8">
+            <header class="flex flex-col md:flex-row justify-between items-center mb-10 gap-6">
+                <h1 class="text-4xl md:text-5xl font-bold text-white tracking-tight">Notes</h1>
+                <div class="w-full md:w-auto flex items-center gap-4">
+                    <div class="relative w-full md:w-64">
+                        <input type="text" id="search-bar" placeholder="Search notes..." class="w-full pl-10 pr-4 py-2 text-white bg-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500 placeholder-gray-300">
+                        <svg class="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-300" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                    </div>
+                    <span id="user-email" class="text-sm text-gray-300 hidden sm:block"></span>
+                    <button id="logout-button" class="p-2 rounded-full hover:bg-white/10 transition-colors flex-shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
+                    </button>
+                </div>
+            </header>
+            
+            <nav class="flex justify-center mb-8 space-x-2 md:space-x-4 flex-wrap">
+                <button id="nav-notes" class="nav-button px-4 py-2 rounded-lg transition-colors active">Notes</button>
+                <button id="nav-archive" class="nav-button px-4 py-2 rounded-lg transition-colors">Archive</button>
+                <div id="nav-labels-container" class="contents"></div>
+            </nav>
+
+            <div id="create-note-container" class="max-w-xl mx-auto mb-10 p-4 glassmorphism">
+                <div id="create-note-placeholder" class="cursor-text p-3 text-gray-300">
+                    Take a note...
+                </div>
+                <div id="create-note-form" class="hidden">
+                    <input type="text" id="new-note-title" placeholder="Title" class="w-full p-2 mb-2 text-lg font-semibold bg-transparent focus:outline-none placeholder-gray-300">
+                    <textarea id="new-note-content" placeholder="Take a note..." class="w-full p-2 text-gray-200 bg-transparent resize-none focus:outline-none placeholder-gray-300" rows="4"></textarea>
+                    <div class="text-right">
+                         <button id="create-note-close-button" class="px-5 py-2 text-sm font-semibold text-white bg-white/10 rounded-md hover:bg-white/20 transition-colors">Close</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="reminders-section" class="mb-12 hidden">
+                <h2 class="text-xl font-semibold text-white/80 mb-4 uppercase tracking-wider">Reminders</h2>
+                <div id="reminders-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"></div>
+                <hr class="my-8 border-white/20">
+            </div>
+
+            <div id="notes-section">
+                 <h2 id="notes-section-title" class="text-xl font-semibold text-white/80 mb-4 uppercase tracking-wider">Notes</h2>
+                <div id="notes-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Edit Note Modal -->
+    <div id="edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-enter">
+        <div id="edit-modal-backdrop" class="absolute inset-0 bg-black/50"></div>
+        <div id="edit-modal-content" class="w-full max-w-2xl p-6 glassmorphism modal-content-enter relative transition-colors duration-300">
+            <input type="text" id="edit-note-title" placeholder="Title" class="w-full p-2 mb-4 text-2xl font-bold bg-transparent focus:outline-none placeholder-gray-300 text-white">
+            <textarea id="edit-note-content" placeholder="Take a note..." class="w-full p-2 text-gray-200 bg-transparent resize-none focus:outline-none placeholder-gray-300 h-64" ></textarea>
+            <div class="flex justify-between items-center mt-4 flex-wrap gap-4">
+                <div id="color-palette" class="flex items-center space-x-2">
+                    <div class="color-swatch w-6 h-6 rounded-full cursor-pointer bg-transparent border-2 border-white/50" data-color="default"></div>
+                    <div class="color-swatch w-6 h-6 rounded-full cursor-pointer bg-red-500/50" data-color="red"></div>
+                    <div class="color-swatch w-6 h-6 rounded-full cursor-pointer bg-yellow-500/50" data-color="yellow"></div>
+                    <div class="color-swatch w-6 h-6 rounded-full cursor-pointer bg-green-500/50" data-color="green"></div>
+                    <div class="color-swatch w-6 h-6 rounded-full cursor-pointer bg-blue-500/50" data-color="blue"></div>
+                    <div class="color-swatch w-6 h-6 rounded-full cursor-pointer bg-purple-500/50" data-color="purple"></div>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button id="edit-modal-label-button" title="Labels" class="p-2 rounded-full text-gray-300 hover:text-indigo-400 hover:bg-white/10 transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z" /></svg>
+                    </button>
+                    <button id="edit-modal-reminder-button" title="Set Reminder" class="p-2 rounded-full text-gray-300 hover:text-yellow-400 hover:bg-white/10 transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+                    </button>
+                    <button id="edit-modal-archive-button" title="Archive" class="p-2 rounded-full text-gray-300 hover:text-blue-400 hover:bg-white/10 transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-2m-4-1v8m0 0l3-3m-3 3L9 8m-5 5h12" /></svg>
+                    </button>
+                    <button id="edit-modal-delete-button" title="Delete" class="p-2 rounded-full text-gray-300 hover:text-pink-400 hover:bg-white/10 transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    </button>
+                    <button id="edit-modal-close-button" class="px-6 py-2 text-sm font-semibold text-white bg-white/10 rounded-md hover:bg-white/20 transition-colors">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reminder Modal -->
+    <div id="reminder-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-enter">
+        <div id="reminder-modal-backdrop" class="absolute inset-0 bg-black/50"></div>
+        <div class="w-full max-w-sm p-6 glassmorphism modal-content-enter relative">
+            <h3 class="text-xl font-bold mb-4">Set Reminder</h3>
+            <input type="datetime-local" id="reminder-datetime" class="w-full p-2 rounded bg-white/10 text-white focus:outline-none focus:ring-2 focus:ring-yellow-500">
+            <div class="flex justify-end space-x-4 mt-6">
+                <button id="reminder-modal-cancel" class="px-4 py-2 text-sm rounded-md hover:bg-white/10">Cancel</button>
+                <button id="reminder-modal-save" class="px-4 py-2 text-sm bg-yellow-500/80 text-white font-semibold rounded-md hover:bg-yellow-500">Save</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Label Modal -->
+    <div id="label-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-enter">
+        <div id="label-modal-backdrop" class="absolute inset-0 bg-black/50"></div>
+        <div class="w-full max-w-sm p-6 glassmorphism modal-content-enter relative">
+            <h3 class="text-xl font-bold mb-4">Edit Labels</h3>
+            <div id="label-list" class="flex flex-wrap gap-2 mb-4"></div>
+            <div class="flex items-center gap-2">
+                <input type="text" id="new-label-input" placeholder="Add new label..." class="w-full px-3 py-2 text-white bg-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-gray-300">
+                <button id="add-label-button" class="px-4 py-2 bg-indigo-500/80 text-white font-semibold rounded-md hover:bg-indigo-500">Add</button>
+            </div>
+            <div class="text-right mt-6">
+                 <button id="label-modal-close-button" class="px-6 py-2 text-sm font-semibold text-white bg-white/10 rounded-md hover:bg-white/20 transition-colors">Done</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            createUserWithEmailAndPassword, 
+            signInWithEmailAndPassword, 
+            signOut, 
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            addDoc, 
+            query, 
+            onSnapshot, 
+            doc, 
+            deleteDoc,
+            updateDoc,
+            serverTimestamp,
+            orderBy,
+            enableIndexedDbPersistence 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- Configuration and Initialization ---
+            const firebaseConfig = {
+                apiKey: "AIzaSyAgezkB3tDYNns57cWSF68a9L9hJpd7u4U",
+                authDomain: "notes-4abcf.firebaseapp.com",
+                projectId: "notes-4abcf",
+                storageBucket: "notes-4abcf.appspot.com",
+                messagingSenderId: "668636671927",
+                appId: "1:668636671927:web:2fe8930bd552fa1f440232",
+                measurementId: "G-8HD7927PWM"
+            };
+            const appId = 'notes-4abcf';
+
+            const app = initializeApp(firebaseConfig);
+            const auth = getAuth(app);
+            const db = getFirestore(app);
+
+            enableIndexedDbPersistence(db)
+                .catch((err) => {
+                    if (err.code == 'failed-precondition') console.warn("Persistence failed: Multiple tabs open.");
+                    else if (err.code == 'unimplemented') console.warn("Persistence not available in this browser.");
+                });
+
+            // --- DOM Element References ---
+            const loadingScreen = document.getElementById('loading-screen');
+            const authScreen = document.getElementById('auth-screen');
+            const notesAppScreen = document.getElementById('notes-app-screen');
+            const authForm = document.getElementById('auth-form');
+            const authEmailInput = document.getElementById('auth-email');
+            const authPasswordInput = document.getElementById('auth-password');
+            const authError = document.getElementById('auth-error');
+            const authTitle = document.getElementById('auth-title');
+            const authButton = document.getElementById('auth-button');
+            const authToggleText = document.getElementById('auth-toggle-text');
+            const authToggleButton = document.getElementById('auth-toggle-button');
+            const logoutButton = document.getElementById('logout-button');
+            const userEmailDisplay = document.getElementById('user-email');
+            const searchBar = document.getElementById('search-bar');
+            const navNotes = document.getElementById('nav-notes');
+            const navArchive = document.getElementById('nav-archive');
+            const navLabelsContainer = document.getElementById('nav-labels-container');
+            const remindersSection = document.getElementById('reminders-section');
+            const remindersGrid = document.getElementById('reminders-grid');
+            const notesSectionTitle = document.getElementById('notes-section-title');
+            const notesGrid = document.getElementById('notes-grid');
+            const createNoteContainer = document.getElementById('create-note-container');
+            const createNotePlaceholder = document.getElementById('create-note-placeholder');
+            const createNoteForm = document.getElementById('create-note-form');
+            const newNoteTitleInput = document.getElementById('new-note-title');
+            const newNoteContentInput = document.getElementById('new-note-content');
+            const createNoteCloseButton = document.getElementById('create-note-close-button');
+            
+            const editModal = document.getElementById('edit-modal');
+            const editModalContent = document.getElementById('edit-modal-content');
+            const editModalBackdrop = document.getElementById('edit-modal-backdrop');
+            const editNoteTitleInput = document.getElementById('edit-note-title');
+            const editNoteContentInput = document.getElementById('edit-note-content');
+            const editModalCloseButton = document.getElementById('edit-modal-close-button');
+            const editModalDeleteButton = document.getElementById('edit-modal-delete-button');
+            const editModalArchiveButton = document.getElementById('edit-modal-archive-button');
+            const editModalReminderButton = document.getElementById('edit-modal-reminder-button');
+            const editModalLabelButton = document.getElementById('edit-modal-label-button');
+            const colorPalette = document.getElementById('color-palette');
+
+            const reminderModal = document.getElementById('reminder-modal');
+            const reminderModalBackdrop = document.getElementById('reminder-modal-backdrop');
+            const reminderDatetimeInput = document.getElementById('reminder-datetime');
+            const reminderModalSave = document.getElementById('reminder-modal-save');
+            const reminderModalCancel = document.getElementById('reminder-modal-cancel');
+            
+            const labelModal = document.getElementById('label-modal');
+            const labelModalBackdrop = document.getElementById('label-modal-backdrop');
+            const labelList = document.getElementById('label-list');
+            const newLabelInput = document.getElementById('new-label-input');
+            const addLabelButton = document.getElementById('add-label-button');
+            const labelModalCloseButton = document.getElementById('label-modal-close-button');
+
+
+            let isLogin = true;
+            let currentUserId = null;
+            let unsubscribeNotes = null;
+            let allNotes = [];
+            let allLabels = new Set();
+            let currentlyEditingNoteId = null;
+            let selectedColor = 'default';
+            let currentView = 'notes'; // 'notes', 'archive', or a label string
+
+            const colorMap = {
+                default: 'bg-white/10', red: 'bg-red-500/30', yellow: 'bg-yellow-500/30',
+                green: 'bg-green-500/30', blue: 'bg-blue-500/30', purple: 'bg-purple-500/30',
+            };
+
+            // --- UI State Management ---
+            function toggleAuthMode() {
+                isLogin = !isLogin;
+                authTitle.textContent = isLogin ? 'Welcome Back' : 'Join Us';
+                authButton.textContent = isLogin ? 'Log In' : 'Sign Up';
+                authToggleText.textContent = isLogin ? "Don't have an account?" : 'Already have an account?';
+                authToggleButton.textContent = isLogin ? 'Sign Up' : 'Log In';
+                authError.textContent = '';
+                authForm.reset();
+            }
+
+            function showScreen(screen) {
+                loadingScreen.classList.add('hidden');
+                authScreen.classList.add('hidden');
+                notesAppScreen.classList.add('hidden');
+                screen.classList.remove('hidden');
+            }
+            
+            function updateNav() {
+                document.querySelectorAll('.nav-button').forEach(btn => btn.classList.remove('active'));
+                if (currentView === 'notes') {
+                    navNotes.classList.add('active');
+                    notesSectionTitle.textContent = 'Notes';
+                } else if (currentView === 'archive') {
+                    navArchive.classList.add('active');
+                    notesSectionTitle.textContent = 'Archived';
+                } else {
+                    const labelBtn = document.querySelector(`.nav-button[data-label="${currentView}"]`);
+                    if (labelBtn) labelBtn.classList.add('active');
+                    notesSectionTitle.textContent = `Label: ${currentView}`;
+                }
+                createNoteContainer.style.display = currentView === 'notes' ? 'block' : 'none';
+                handleSearch();
+            }
+
+            navNotes.addEventListener('click', () => { currentView = 'notes'; updateNav(); });
+            navArchive.addEventListener('click', () => { currentView = 'archive'; updateNav(); });
+
+            // --- Authentication Logic ---
+            onAuthStateChanged(auth, async (user) => {
+                if (unsubscribeNotes) unsubscribeNotes();
+                if (user) {
+                    currentUserId = user.uid;
+                    userEmailDisplay.textContent = user.isAnonymous ? "Guest" : user.email;
+                    listenForNotes();
+                    showScreen(notesAppScreen);
+                    checkReminders();
+                } else {
+                     showScreen(authScreen);
+                }
+            });
+
+            authForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                authError.textContent = '';
+                try {
+                    if (isLogin) await signInWithEmailAndPassword(auth, authEmailInput.value, authPasswordInput.value);
+                    else await createUserWithEmailAndPassword(auth, authEmailInput.value, authPasswordInput.value);
+                } catch (err) { authError.textContent = err.message; }
+            });
+
+            authToggleButton.addEventListener('click', toggleAuthMode);
+            logoutButton.addEventListener('click', () => signOut(auth));
+
+            // --- Notes Logic ---
+            function listenForNotes() {
+                if (unsubscribeNotes) unsubscribeNotes(); 
+
+                const notesCollectionPath = `artifacts/${appId}/users/${currentUserId}/notes`;
+                const q = query(collection(db, notesCollectionPath), orderBy('createdAt', 'desc'));
+
+                unsubscribeNotes = onSnapshot(q, (querySnapshot) => {
+                    allNotes = [];
+                    allLabels = new Set();
+                    querySnapshot.forEach((doc) => {
+                        const note = { id: doc.id, ...doc.data() };
+                        allNotes.push(note);
+                        if (note.labels) {
+                            note.labels.forEach(label => allLabels.add(label));
+                        }
+                    });
+                    renderLabelNav();
+                    handleSearch();
+                    checkReminders();
+                }, (error) => console.error("Error fetching notes:", error));
+            }
+
+            function renderNotes(notesToRender, gridElement, isReminderGrid = false) {
+                gridElement.innerHTML = '';
+                if (notesToRender.length === 0) {
+                    if (isReminderGrid) return;
+                    let message = `No items in ${currentView}.`;
+                    if (currentView === 'notes') message = 'No notes yet. Create one above!';
+                    if (searchBar.value !== '') message = 'No notes match your search.';
+                    gridElement.innerHTML = `<p class="text-gray-400 col-span-full text-center">${message}</p>`;
+                }
+
+                notesToRender.forEach(note => {
+                    const noteEl = document.createElement('div');
+                    const bgColor = colorMap[note.color] || colorMap.default;
+                    noteEl.className = `glassmorphism p-5 flex flex-col justify-between transition-all duration-300 hover:shadow-2xl hover:-translate-y-1 cursor-pointer ${bgColor}`;
+                    noteEl.dataset.id = note.id;
+                    
+                    const titleHTML = note.title ? `<h3 class="font-bold text-xl mb-3 text-white break-words pointer-events-none">${note.title}</h3>` : '';
+                    const contentHTML = `<p class="text-gray-200 whitespace-pre-wrap break-words pointer-events-none">${note.content}</p>`;
+                    const reminderHTML = note.reminder ? `<div class="mt-2 text-xs text-yellow-400/80 flex items-center gap-1 pointer-events-none"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg> ${new Date(note.reminder.seconds * 1000).toLocaleString()}</div>` : '';
+                    const labelsHTML = (note.labels && note.labels.length > 0) ? `<div class="mt-4 pointer-events-none">${note.labels.map(l => `<span class="label-tag">${l}</span>`).join('')}</div>` : '';
+
+                    noteEl.innerHTML = `
+                        <div class="pointer-events-none">
+                            ${titleHTML}
+                            ${contentHTML}
+                        </div>
+                        <div>
+                            ${reminderHTML}
+                            ${labelsHTML}
+                        </div>
+                    `;
+                    gridElement.appendChild(noteEl);
+                });
+            }
+            
+            notesGrid.addEventListener('click', (e) => {
+                const noteCard = e.target.closest('.glassmorphism[data-id]');
+                if (noteCard) openEditModal(noteCard.dataset.id);
+            });
+            remindersGrid.addEventListener('click', (e) => {
+                const noteCard = e.target.closest('.glassmorphism[data-id]');
+                if (noteCard) openEditModal(noteCard.dataset.id);
+            });
+
+            async function createNote() {
+                const title = newNoteTitleInput.value.trim();
+                const content = newNoteContentInput.value.trim();
+                if (title === '' && content === '') return;
+
+                const notesCollectionPath = `artifacts/${appId}/users/${currentUserId}/notes`;
+                try {
+                    await addDoc(collection(db, notesCollectionPath), {
+                        title, content, color: 'default', isArchived: false, labels: [], createdAt: serverTimestamp(),
+                    });
+                    newNoteTitleInput.value = '';
+                    newNoteContentInput.value = '';
+                } catch (error) { console.error("Error adding document: ", error); }
+            }
+            
+            async function deleteNote(id) {
+                const noteDocPath = `artifacts/${appId}/users/${currentUserId}/notes/${id}`;
+                try { await deleteDoc(doc(db, noteDocPath)); } 
+                catch (error) { console.error("Error deleting document: ", error); }
+            }
+
+            async function updateNote(id, data) {
+                const noteDocPath = `artifacts/${appId}/users/${currentUserId}/notes/${id}`;
+                try { await updateDoc(doc(db, noteDocPath), data); }
+                catch (error) { console.error("Error updating document: ", error); }
+            }
+
+            // --- Create Note Form Logic ---
+            function showCreateForm() {
+                createNotePlaceholder.classList.add('hidden');
+                createNoteForm.classList.remove('hidden');
+                newNoteContentInput.focus();
+            }
+
+            function hideCreateForm(saveNote = false) {
+                if (saveNote) createNote();
+                else { newNoteTitleInput.value = ''; newNoteContentInput.value = ''; }
+                createNotePlaceholder.classList.remove('hidden');
+                createNoteForm.classList.add('hidden');
+            }
+
+            createNotePlaceholder.addEventListener('click', showCreateForm);
+            createNoteCloseButton.addEventListener('click', () => hideCreateForm(true));
+
+            document.addEventListener('mousedown', (e) => {
+                if (!createNoteContainer.contains(e.target)) {
+                    if (!createNoteForm.classList.contains('hidden')) hideCreateForm(true);
+                }
+            });
+
+            // --- Edit Modal Logic ---
+            function openEditModal(noteId) {
+                const note = allNotes.find(n => n.id === noteId);
+                if (!note) return;
+
+                currentlyEditingNoteId = noteId;
+                editNoteTitleInput.value = note.title || '';
+                editNoteContentInput.value = note.content || '';
+                selectedColor = note.color || 'default';
+                updatePaletteSelection();
+                
+                editModalArchiveButton.innerHTML = note.isArchived 
+                    ? `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>`
+                    : `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-2m-4-1v8m0 0l3-3m-3 3L9 8m-5 5h12" /></svg>`;
+                editModalArchiveButton.title = note.isArchived ? 'Unarchive' : 'Archive';
+
+                Object.values(colorMap).forEach(c => editModalContent.classList.remove(c));
+                editModalContent.classList.add(colorMap[selectedColor]);
+
+                editModal.classList.remove('hidden');
+                editModal.classList.add('flex');
+            }
+
+            function closeEditModal() {
+                const title = editNoteTitleInput.value.trim();
+                const content = editNoteContentInput.value.trim();
+                if (currentlyEditingNoteId) {
+                    const note = allNotes.find(n => n.id === currentlyEditingNoteId);
+                    if (note) {
+                        const updatedData = { title, content, color: selectedColor, labels: note.labels || [] };
+                        updateNote(currentlyEditingNoteId, updatedData);
+                    }
+                }
+                currentlyEditingNoteId = null;
+                editModal.classList.add('hidden');
+                editModal.classList.remove('flex');
+            }
+
+            editModalCloseButton.addEventListener('click', closeEditModal);
+            editModalBackdrop.addEventListener('click', closeEditModal);
+
+            editModalDeleteButton.addEventListener('click', () => {
+                if (currentlyEditingNoteId) {
+                    deleteNote(currentlyEditingNoteId);
+                    closeEditModal();
+                }
+            });
+            
+            editModalArchiveButton.addEventListener('click', () => {
+                if (!currentlyEditingNoteId) return;
+                const note = allNotes.find(n => n.id === currentlyEditingNoteId);
+                if (note) {
+                    updateNote(currentlyEditingNoteId, { isArchived: !note.isArchived });
+                    closeEditModal();
+                }
+            });
+
+            // Color Palette Logic
+            function updatePaletteSelection() {
+                document.querySelectorAll('.color-swatch').forEach(swatch => {
+                    swatch.classList.remove('selected');
+                    if (swatch.dataset.color === selectedColor) swatch.classList.add('selected');
+                });
+            }
+
+            colorPalette.addEventListener('click', (e) => {
+                if (e.target.dataset.color) {
+                    selectedColor = e.target.dataset.color;
+                    updatePaletteSelection();
+                    Object.values(colorMap).forEach(c => editModalContent.classList.remove(c));
+                    editModalContent.classList.add(colorMap[selectedColor]);
+                }
+            });
+
+            // --- Reminder Logic ---
+            editModalReminderButton.addEventListener('click', () => {
+                reminderModal.classList.remove('hidden');
+                reminderModal.classList.add('flex');
+            });
+            
+            reminderModalCancel.addEventListener('click', () => reminderModal.classList.add('hidden'));
+            reminderModalBackdrop.addEventListener('click', () => reminderModal.classList.add('hidden'));
+
+            reminderModalSave.addEventListener('click', () => {
+                if (currentlyEditingNoteId && reminderDatetimeInput.value) {
+                    const reminderTime = new Date(reminderDatetimeInput.value);
+                    updateNote(currentlyEditingNoteId, { reminder: reminderTime });
+                    reminderModal.classList.add('hidden');
+                }
+            });
+
+            function checkReminders() {
+                Notification.requestPermission();
+                const now = new Date();
+                allNotes.forEach(note => {
+                    if (note.reminder && !note.notified) {
+                        const reminderTime = new Date(note.reminder.seconds * 1000);
+                        if (reminderTime <= now) {
+                            new Notification('Note Reminder', {
+                                body: note.title || note.content.substring(0, 50),
+                                icon: 'https://placehold.co/64x64/7c3aed/ffffff?text=N'
+                            });
+                            updateNote(note.id, { notified: true });
+                        }
+                    }
+                });
+            }
+            
+            // --- Label Logic ---
+            editModalLabelButton.addEventListener('click', () => {
+                renderLabelModal();
+                labelModal.classList.remove('hidden');
+                labelModal.classList.add('flex');
+            });
+            
+            labelModalCloseButton.addEventListener('click', () => labelModal.classList.add('hidden'));
+            labelModalBackdrop.addEventListener('click', () => labelModal.classList.add('hidden'));
+
+            function renderLabelModal() {
+                labelList.innerHTML = '';
+                const note = allNotes.find(n => n.id === currentlyEditingNoteId);
+                const currentLabels = new Set(note.labels || []);
+                
+                allLabels.forEach(label => {
+                    const pill = document.createElement('span');
+                    pill.textContent = label;
+                    pill.className = 'label-pill label-tag';
+                    if (currentLabels.has(label)) pill.classList.add('selected');
+                    pill.addEventListener('click', () => {
+                        pill.classList.toggle('selected');
+                        if (currentLabels.has(label)) {
+                            currentLabels.delete(label);
+                        } else {
+                            currentLabels.add(label);
+                        }
+                        updateNote(currentlyEditingNoteId, { labels: Array.from(currentLabels) });
+                    });
+                    labelList.appendChild(pill);
+                });
+            }
+
+            addLabelButton.addEventListener('click', () => {
+                const newLabel = newLabelInput.value.trim().toLowerCase();
+                if (newLabel && !allLabels.has(newLabel)) {
+                    allLabels.add(newLabel);
+                    const note = allNotes.find(n => n.id === currentlyEditingNoteId);
+                    const currentLabels = new Set(note.labels || []);
+                    currentLabels.add(newLabel);
+                    updateNote(currentlyEditingNoteId, { labels: Array.from(currentLabels) });
+                    newLabelInput.value = '';
+                    renderLabelModal();
+                }
+            });
+            
+            function renderLabelNav() {
+                navLabelsContainer.innerHTML = '';
+                allLabels.forEach(label => {
+                    const btn = document.createElement('button');
+                    btn.className = 'nav-button px-4 py-2 rounded-lg transition-colors';
+                    btn.textContent = label;
+                    btn.dataset.label = label;
+                    btn.addEventListener('click', () => {
+                        currentView = label;
+                        updateNav();
+                    });
+                    navLabelsContainer.appendChild(btn);
+                });
+            }
+
+
+            // --- Search Logic ---
+            function handleSearch() {
+                const searchTerm = searchBar.value.toLowerCase();
+                
+                let notesToDisplay = [];
+                if (currentView === 'notes') {
+                    notesToDisplay = allNotes.filter(n => !n.isArchived);
+                } else if (currentView === 'archive') {
+                    notesToDisplay = allNotes.filter(n => n.isArchived);
+                } else { // It's a label view
+                    notesToDisplay = allNotes.filter(n => n.labels && n.labels.includes(currentView));
+                }
+                
+                const notesWithReminders = notesToDisplay.filter(note => note.reminder && !note.notified);
+                const regularNotes = notesToDisplay.filter(note => !note.reminder || note.notified);
+
+                if (notesWithReminders.length > 0 && currentView === 'notes') {
+                    remindersSection.classList.remove('hidden');
+                    renderNotes(notesWithReminders, remindersGrid, true);
+                } else {
+                    remindersSection.classList.add('hidden');
+                }
+
+                if (!searchTerm) {
+                    renderNotes(regularNotes, notesGrid);
+                    return;
+                }
+
+                const filteredNotes = regularNotes.filter(note => {
+                    const title = (note.title || '').toLowerCase();
+                    const content = (note.content || '').toLowerCase();
+                    return title.includes(searchTerm) || content.includes(searchTerm);
+                });
+                renderNotes(filteredNotes, notesGrid);
+            }
+
+            searchBar.addEventListener('input', handleSearch);
+        });
+
+    </script>
+</body>
+</html>
